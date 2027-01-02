@@ -204,7 +204,7 @@ function miniMap(st) {
 const input = { k: new Set(), fire: false, aim: false, jump: false, jx: 0, jy: 0, use: false, press: false };
 const lock = () => { if (!touch && mode === 'play' && !$('cv').ownerDocument.pointerLockElement) { try { $('cv').requestPointerLock()?.catch?.(() => {}); } catch { /* 固定できなくてもクリックで再挑戦できる */ } } };
 const playing = () => mode === 'play' && G && $('pause').hidden && $('dead').hidden;
-function look(dx, dy, s) { const g = G; if (!g) return; const z = aiming() ? (gun() && D.GUNS[gun().k].scope ? 0.3 : 0.6) : 1; g.me.yaw -= dx * s * sens * z; g.me.pitch = D.clamp(g.me.pitch - dy * s * sens * z, -1.45, 1.45); }
+function look(dx, dy, s) { const g = G; if (!g) return; g.turn = (g.turn || 0) + Math.hypot(dx, dy) * s; const z = aiming() ? (gun() && D.GUNS[gun().k].scope ? 0.3 : 0.6) : 1; g.me.yaw -= dx * s * sens * z; g.me.pitch = D.clamp(g.me.pitch - dy * s * sens * z, -1.45, 1.45); }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode === 'play' && !touch && G && G.ps[myId].alive) pause(true); });
 function pause(b) { $('pause').hidden = !b; input.fire = input.aim = false; input.k.clear(); if (!b) lock(); }
 $('bResume').onclick = () => pause(false); $('bMenu').onclick = () => pause(true);
@@ -252,8 +252,8 @@ function camRay() { // 照準(画面中央)が指している点
 const norm = (x, y, z) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
 function shoot(s) {
   const g = G, K = D.GUNS[s.k], m = g.me, o = eye(); let t = camRay().pt;
-  if (touch) { // 指での操作は細かく狙いにくいので、ほぼ合っていれば吸い付く
-    const d = D.lookDir(m.yaw, m.pitch); let best = K.scope ? 0.02 : 0.055; for (const p of foes()) { if (!p.alive || p.mode < 2) continue; const q = norm(p.x - cam.position.x, p.y + (p.fl & 8 ? 0.65 : 1.1) - cam.position.y, p.z - cam.position.z), a = Math.acos(Math.min(1, q[0] * d[0] + q[1] * d[1] + q[2] * d[2])); if (a < best && g.w.clear(...o, p.x, p.y + (p.fl & 8 ? 0.65 : 1.1), p.z)) { best = a; t = [p.x, p.y + (p.fl & 8 ? 0.65 : 1.1), p.z]; } }
+  if (assist) { // ほぼ合っていれば弾も吸い付く
+    const d = D.lookDir(m.yaw, m.pitch); let best = (K.scope ? 0.02 : 0.055) * (assist > 1 ? 1 : 0.6); for (const p of foes()) { if (!p.alive || p.mode < 2) continue; const q = norm(p.x - cam.position.x, p.y + (p.fl & 8 ? 0.65 : 1.1) - cam.position.y, p.z - cam.position.z), a = Math.acos(Math.min(1, q[0] * d[0] + q[1] * d[1] + q[2] * d[2])); if (a < best && g.w.clear(...o, p.x, p.y + (p.fl & 8 ? 0.65 : 1.1), p.z)) { best = a; t = [p.x, p.y + (p.fl & 8 ? 0.65 : 1.1), p.z]; } }
   }
   const base = norm(t[0] - o[0], t[1] - o[1], t[2] - o[2]), sp = (aiming() ? K.aim : K.spread) * (1 + g.bloom) * (m.ground ? 1 : 1.6), hs = [], es = [], mz = view.hands.muzzle(new THREE.Vector3());
   for (let i = 0; i < K.pellets; i++) { const r = traceShot(g.w, foes(), myId, o, spreadDir(base, sp), K.range * 1.2); if (r.res) hs.push(r.res); es.push(r.e); view.tracer(mz, r.e, s.k); if (r.ref) view.burst(...r.e, r.ref.kind === 'b' ? '#a9afb2' : r.ref.kind === 'p' ? '#fff' : '#cdbb8d', 3, 2.5); }
@@ -264,6 +264,21 @@ function swing() {
   const g = G, m = g.me, o = eye(), t = camRay().pt; let r = traceShot(g.w, foes(), myId, o, norm(t[0] - o[0], t[1] - o[1], t[2] - o[2]), 3.1);
   if (!r.ref || r.ref.kind === 'g') r = traceShot(g.w, foes(), myId, [m.x, m.y + 0.9, m.z], D.lookDir(m.yaw, 0), 2.6);
   g.cool = 0.48; view.hands.sw = 1; A.play('swing'); const f = r.ref, x = f && f.kind === 'p' ? { p: f.id } : f && (f.kind === 't' || f.kind === 'k') ? { k: f.kind, i: f.id } : {}; link.send({ t: 'swing', ...x });
+}
+// オートエイム(全機種): 見えている敵のほうへ視点を引き寄せる。0=オフ 1=よわい 2=つよい
+let assist = store.get('assist', 2);
+const drawAssist = () => { for (const b of $('assist').children) b.setAttribute('aria-pressed', +b.dataset.a === assist); };
+for (const b of $('assist').children) b.onclick = () => { assist = +b.dataset.a; store.set('assist', assist); drawAssist(); }; drawAssist();
+function autoAim(dt) {
+  const g = G, m = g.me, s = gun(), turn = (g.turn || 0) / Math.max(dt, 0.001); g.turn = 0;
+  if (!assist || !s || !playing() || g.over || m.mode !== 3 || !g.ps[myId].alive || g.rel > 0) return;
+  const K = D.GUNS[s.k], hot = input.fire || aiming(), o = eye(), cone = (hot ? 0.34 : 0.16) * (assist > 1 ? 1 : 0.55) * (aiming() && K.scope ? 0.4 : 1); let best = cone, t = null;
+  for (const p of foes()) {
+    if (!p.alive || p.mode < 2) continue; const y = p.y + (p.fl & 8 ? 0.65 : 1.15), dx = p.x - o[0], dy = y - o[1], dz = p.z - o[2], l = Math.hypot(dx, dy, dz); if (l > Math.min(K.range, 160) || l < 0.5) continue;
+    const ey = D.angDiff(Math.atan2(-dx, -dz), m.yaw), ep = Math.asin(dy / l) - m.pitch, a = Math.hypot(ey, ep); if (a < best && g.w.clear(...o, p.x, y, p.z)) { best = a; t = [ey, ep]; }
+  }
+  if (!t) return; // 自分で大きく振り向いている間は弱めて、じゃまをしない
+  const k = 1 - Math.exp(-dt * (hot ? 13 : 4) * (assist > 1 ? 1 : 0.45) / (1 + turn * 0.8)); m.yaw += t[0] * k; m.pitch = D.clamp(m.pitch + t[1] * k, -1.45, 1.45);
 }
 // スマホ・iPad用: 照準が敵に合っている間は自動で撃つ
 let auto = store.get('auto', true); $('auto').checked = auto; $('auto').onchange = () => { auto = $('auto').checked; store.set('auto', auto); };
@@ -358,6 +373,7 @@ function frame(n) {
   // 重い端末では解像度を自動で下げる
   if (raw > 0.03) slow++; else slow = Math.max(0, slow - 0.5); if (slow > 90 && view.ratio > 0.7) { view.ratio = Math.max(0.7, view.ratio * 0.8); view.resize(); slow = 0; }
   if (G) {
+    autoAim(raw); // 撃つ処理より先に狙いを合わせる。重い端末でも効きが落ちないよう実時間で動かす
     for (let left = raw; left > 0.0001;) { const s = Math.min(1 / 50, left); step(s); left -= s; } remotes(); const c = camera(dt), now = G.time + Math.min(0.3, (performance.now() - G.timeAt) / 1000), st = D.stormAt(G.sch, now);
     for (const p of G.ps) { const h = view.heroes[p.id]; h.update(p, dt); if (p.id === myId && c.hide) h.g.visible = false; }
     const b = D.busAt(G.bus, now); view.bus.visible = now < D.BUS_TIME + 6; const ex = Math.max(0, now - D.BUS_TIME) * 13; view.bus.position.set(b.x + G.bus.dx * ex, b.y + Math.sin(t) * 0.3, b.z + G.bus.dz * ex); view.setStorm(st); hud(st, dt); view.frame(dt, t, c.t);

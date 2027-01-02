@@ -99,7 +99,7 @@ body:not([data-mode=play]) :is(#rb,#vit,#tr,.tb,#stick,#bMenu,#use){display:none
   <details><summary>操作方法</summary>
     <div class="keys pc"><b>WASD</b><span>移動（Shiftでダッシュ、スペースでジャンプ）</span><b>C</b><span>しゃがむ。走りながら押すとスライディング</span><b>壁にジャンプ＋W</b><span>押し続けると壁を登る</span><b>左 / 右クリック</b><span>撃つ・使う / 狙う</span><b>1〜4・F</b><span>持ち物・ツルハシ</span><b>E・R</b><span>開ける/交換・リロード</span></div>
     <div class="keys sp"><b>左側</b><span>指をすべらせて移動</span><b>右側</b><span>指をすべらせて見回す</span><b>撃つ</b><span>押したまま動かすと狙える。回復もこのボタン</span><b>しゃがむ</b><span>走りながら押すとスライディング。壁にジャンプして前へ倒し続けると登れる</span><b>自動で撃つ</b><span>照準が敵に合うと撃つ。メニューで切り替え</span></div>
-    <p style="padding-top:8px">白い円の外は嵐で体力が減る。箱を開けると武器と回復が出るよ。</p></details>
+    <p style="padding-top:8px">オートエイム付き。強さはメニュー（PCはEscキー）で変えられるよ。白い円の外は嵐で体力が減る。箱を開けると武器と回復が出るよ。</p></details>
 </main>
 <section id="lobby" class="panel" hidden>
   <p class="lead">部屋コード</p>
@@ -127,7 +127,7 @@ body:not([data-mode=play]) :is(#rb,#vit,#tr,.tb,#stick,#bMenu,#use){display:none
   <button id="fireB" class="tb sp">撃つ</button><button id="jumpB" class="tb sp">ジャンプ</button><button id="aimB" class="tb sp">狙う</button><button id="relB" class="tb sp">弾込め</button><button id="crB" class="tb sp">しゃがむ</button>
   <div id="turn">スマホを横向きにすると遊びやすいよ</div>
 </div>
-<section id="pause" class="panel mid" hidden><h1>メニュー</h1><p class="lead">試合は止まらないよ。</p><label>見回す速さ<input id="sens" type="range" min=".3" max="2.5" step=".05"></label><label>音量<input id="vol" type="range" min="0" max="1" step=".05"></label><label class="sp ck"><input id="auto" type="checkbox">照準が合ったら自動で撃つ</label><button id="bResume" class="btn main">試合にもどる</button><button id="bQuit" class="btn ghost">タイトルへ</button></section>
+<section id="pause" class="panel mid" hidden><h1>メニュー</h1><p class="lead">試合は止まらないよ。</p><label>見回す速さ<input id="sens" type="range" min=".3" max="2.5" step=".05"></label><label>音量<input id="vol" type="range" min="0" max="1" step=".05"></label><p class="lead">オートエイム</p><div id="assist" class="diff" role="group" aria-label="オートエイム"><button data-a="0">オフ</button><button data-a="1">よわい</button><button data-a="2">つよい</button></div><label class="sp ck"><input id="auto" type="checkbox">照準が合ったら自動で撃つ</label><button id="bResume" class="btn main">試合にもどる</button><button id="bQuit" class="btn ghost">タイトルへ</button></section>
 <section id="dead" class="panel mid" hidden><p><b id="deadRank"></b> 位</p><p id="deadBy" class="lead"></p><button id="bWatch" class="btn main">観戦する</button><button id="bQuit2" class="btn ghost">タイトルへ</button></section>
 <section id="over" class="panel" hidden><div id="oTitle"></div><p id="oSub" class="lead"></p><div id="oList"></div><button id="bAgain" class="btn main"></button><p id="oWait" class="lead">部屋主を待っています…</p><button id="bQuit3" class="btn ghost">タイトルへ</button></section>
 <div id="toasts" role="status"></div>
