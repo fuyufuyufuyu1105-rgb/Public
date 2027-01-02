@@ -278,16 +278,10 @@ function autoAim(dt) {
   if (!t) return; // 自分で大きく振り向いている間は弱めて、じゃまをしない
   const k = 1 - Math.exp(-dt * (hot ? 13 : 4) * (assist > 1 ? 1 : 0.45) / (1 + turn * 0.8)); m.yaw += t[0] * k; m.pitch = D.clamp(m.pitch + t[1] * k, -1.45, 1.45);
 }
-// スマホ・iPad用: 照準が敵に合っている間は自動で撃つ
-let auto = store.get('auto', true); $('auto').checked = auto; $('auto').onchange = () => { auto = $('auto').checked; store.set('auto', auto); };
-function autoFire() {
-  const s = touch && auto && playing() && G.me.mode === 3 && G.ps[myId].alive && gun(); if (!s || G.rel > 0 || G.heal > 0 || G.cool > 0) return false; const K = D.GUNS[s.k]; if (K.scope && !aiming()) return false;
-  const d = D.lookDir(G.me.yaw, G.me.pitch), o = eye(), lim = K.scope ? 0.012 : 0.04; return foes().some((p) => { if (!p.alive || p.mode < 3) return false; const y = p.y + (p.fl & 8 ? 0.65 : 1.1), v = [p.x - o[0], y - o[1], p.z - o[2]], l = Math.hypot(...v), a = Math.acos(Math.min(1, (v[0] * d[0] + v[1] * d[1] + v[2] * d[2]) / l)); return l < K.range * 0.9 && a < lim + 0.25 / l && G.w.clear(...o, p.x, y, p.z); });
-}
 let near = null;
 function step(dt) {
   const g = G, m = g.me, p = g.ps[myId], w = g.w, K = input.k; if (!p.alive || g.over) { input.jump = input.use = input.press = false; return; }
-  const act = playing(), fire = input.fire || input.press || autoFire(); let ix = input.jx, iz = input.jy;
+  const act = playing(), fire = input.fire || input.press; let ix = input.jx, iz = input.jy;
   if (act && !touch) { ix = (K.has('KeyD') || K.has('ArrowRight') ? 1 : 0) - (K.has('KeyA') || K.has('ArrowLeft') ? 1 : 0); iz = (K.has('KeyS') || K.has('ArrowDown') ? 1 : 0) - (K.has('KeyW') || K.has('ArrowUp') ? 1 : 0); }
   if (!act) ix = iz = 0; const l = Math.hypot(ix, iz); if (l > 1) { ix /= l; iz /= l; } const s = Math.sin(m.yaw), c = Math.cos(m.yaw), wx = ix * c + iz * s, wz = iz * c - ix * s;
   if (m.mode === 0) {

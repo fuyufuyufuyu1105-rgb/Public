@@ -81,7 +81,6 @@ body:not([data-mode=play]) :is(#rb,#vit,#tr,.tb,#stick,#bMenu,#use){display:none
 @media (orientation:landscape){.touch #tr{width:100px}.touch #vit{left:calc(66px + var(--sl));transform:none;width:190px}.touch #stBox{position:fixed;left:calc(264px + var(--sl));top:calc(12px + var(--st0));width:132px}.touch .cnt{position:fixed;left:calc(264px + var(--sl));top:calc(38px + var(--st0));width:132px}.touch #aimB{width:54px;height:54px;bottom:calc(168px + var(--sb))}}
 @media (orientation:portrait){#over{left:50%}.touch #stick{left:calc(80px + var(--sl))}.touch #relB,.touch #crB{right:calc(20px + var(--sr))}.touch #relB{bottom:calc(236px + var(--sb))}.touch #crB{bottom:calc(296px + var(--sb))}.touch #big{top:28%}.touch #big b{font-size:22px}}
 @media (max-height:480px){#slots{grid-template-columns:repeat(4,1fr)}.slot{padding:5px 8px 8px}.slot b{font-size:14px}.slot span{font-size:10px}}
-.ck{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px}.ck input{width:24px;height:24px;accent-color:var(--sun)}
 /* iPadなど大きい画面: ボタンを大きく、親指の届く位置へ */
 @media (min-width:740px) and (min-height:600px){.touch #fireB{width:112px;height:112px;right:calc(140px + var(--sr));bottom:calc(150px + var(--sb));font-size:18px}.touch #jumpB{width:92px;height:92px;right:calc(28px + var(--sr));bottom:calc(120px + var(--sb));font-size:15px}.touch #aimB{width:80px;height:80px;right:calc(40px + var(--sr));bottom:calc(232px + var(--sb));font-size:15px}.touch #relB{width:72px;height:72px;right:calc(270px + var(--sr));bottom:calc(120px + var(--sb));font-size:14px}.touch #crB{width:72px;height:72px;right:calc(270px + var(--sr));bottom:calc(206px + var(--sb));font-size:13px}.touch .it{width:70px;height:70px}.touch .it svg{height:34px}.touch #tr{width:160px}.touch #vit{width:min(300px,36vw)}.touch #stBox,.touch .cnt{position:static!important;width:auto!important}.touch #stick{left:calc(150px + var(--sl));top:calc(100% - 210px)}.touch #ammo{font-size:20px}.touch #comp{display:block}}
 </style></head>
@@ -98,7 +97,7 @@ body:not([data-mode=play]) :is(#rb,#vit,#tr,.tb,#stick,#bMenu,#use){display:none
   <p id="busy" role="status"></p><p id="err" role="alert"></p>
   <details><summary>操作方法</summary>
     <div class="keys pc"><b>WASD</b><span>移動（Shiftでダッシュ、スペースでジャンプ）</span><b>C</b><span>しゃがむ。走りながら押すとスライディング</span><b>壁にジャンプ＋W</b><span>押し続けると壁を登る</span><b>左 / 右クリック</b><span>撃つ・使う / 狙う</span><b>1〜4・F</b><span>持ち物・ツルハシ</span><b>E・R</b><span>開ける/交換・リロード</span></div>
-    <div class="keys sp"><b>左側</b><span>指をすべらせて移動</span><b>右側</b><span>指をすべらせて見回す</span><b>撃つ</b><span>押したまま動かすと狙える。回復もこのボタン</span><b>しゃがむ</b><span>走りながら押すとスライディング。壁にジャンプして前へ倒し続けると登れる</span><b>自動で撃つ</b><span>照準が敵に合うと撃つ。メニューで切り替え</span></div>
+    <div class="keys sp"><b>左側</b><span>指をすべらせて移動</span><b>右側</b><span>指をすべらせて見回す</span><b>撃つ</b><span>押したまま動かすと狙える。回復もこのボタン</span><b>しゃがむ</b><span>走りながら押すとスライディング。壁にジャンプして前へ倒し続けると登れる</span></div>
     <p style="padding-top:8px">オートエイム付き。強さはメニュー（PCはEscキー）で変えられるよ。白い円の外は嵐で体力が減る。箱を開けると武器と回復が出るよ。</p></details>
 </main>
 <section id="lobby" class="panel" hidden>
@@ -125,7 +124,7 @@ body:not([data-mode=play]) :is(#rb,#vit,#tr,.tb,#stick,#bMenu,#use){display:none
   <button id="fireB" class="tb sp">撃つ</button><button id="jumpB" class="tb sp">ジャンプ</button><button id="aimB" class="tb sp">狙う</button><button id="relB" class="tb sp">弾込め</button><button id="crB" class="tb sp">しゃがむ</button>
   <div id="turn">スマホを横向きにすると遊びやすいよ</div>
 </div>
-<section id="pause" class="panel mid" hidden><h1>メニュー</h1><p class="lead">試合は止まらないよ。</p><label>見回す速さ<input id="sens" type="range" min=".3" max="2.5" step=".05"></label><label>音量<input id="vol" type="range" min="0" max="1" step=".05"></label><p class="lead">オートエイム</p><div id="assist" class="diff" role="group" aria-label="オートエイム"><button data-a="0">オフ</button><button data-a="1">よわい</button><button data-a="2">つよい</button></div><label class="sp ck"><input id="auto" type="checkbox">照準が合ったら自動で撃つ</label><button id="bResume" class="btn main">試合にもどる</button><button id="bQuit" class="btn ghost">タイトルへ</button></section>
+<section id="pause" class="panel mid" hidden><h1>メニュー</h1><p class="lead">試合は止まらないよ。</p><label>見回す速さ<input id="sens" type="range" min=".3" max="2.5" step=".05"></label><label>音量<input id="vol" type="range" min="0" max="1" step=".05"></label><p class="lead">オートエイム</p><div id="assist" class="diff" role="group" aria-label="オートエイム"><button data-a="0">オフ</button><button data-a="1">よわい</button><button data-a="2">つよい</button></div><button id="bResume" class="btn main">試合にもどる</button><button id="bQuit" class="btn ghost">タイトルへ</button></section>
 <section id="dead" class="panel mid" hidden><p><b id="deadRank"></b> 位</p><p id="deadBy" class="lead"></p><button id="bWatch" class="btn main">観戦する</button><button id="bQuit2" class="btn ghost">タイトルへ</button></section>
 <section id="over" class="panel" hidden><div id="oTitle"></div><p id="oSub" class="lead"></p><div id="oList"></div><button id="bAgain" class="btn main"></button><p id="oWait" class="lead">部屋主を待っています…</p><button id="bQuit3" class="btn ghost">タイトルへ</button></section>
 <div id="toasts" role="status"></div>
