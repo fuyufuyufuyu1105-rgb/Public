@@ -1,4 +1,4 @@
-// 試合の進行役。部屋主のブラウザの中だけで動き、全員の体力・アイテム・建築・嵐・CPUを管理する。
+// 試合の進行役。部屋主のブラウザの中だけで動き、全員の体力・アイテム・嵐・CPUを管理する。
 import * as D from './defs.js';
 import { World, rayPlayer } from './world.js';
 import { Bot } from './bots.js';
@@ -81,10 +81,9 @@ export class Host {
     switch (m.t) {
       case 'st':
         p.x = num(m.x, -120, 120); p.y = num(m.y, -10, 120); p.z = num(m.z, -120, 120); p.yaw = num(m.yaw, -1e4, 1e4); p.pitch = num(m.pitch, -1.6, 1.6);
-        p.mode = num(m.mode, 0, 3) | 0; p.fl = num(m.fl, 0, 63) | 0; p.w = D.GUNS[m.w] || D.HEALS[m.w] || m.w === 'build' ? m.w : 'pick'; break;
+        p.mode = num(m.mode, 0, 3) | 0; p.fl = num(m.fl, 0, 63) | 0; p.w = D.GUNS[m.w] || D.HEALS[m.w] ? m.w : 'pick'; break;
       case 'shoot': this.shoot(p, m); break;
       case 'swing': this.swing(p, m); break;
-      case 'build': this.build(p, m.p); break;
       case 'use': {
         const c = this.w.chests[m.c], o = this.items.get(m.i);
         if (c) { if (Math.hypot(c.x - p.x, c.z - p.z) < 4) this.openChest(c); }
@@ -95,7 +94,7 @@ export class Host {
       case 'heal': if (Object.hasOwn(D.HEALS, m.k)) this.heal(p, m.k); break;
     }
   }
-  validItem(o) { return o && (Object.hasOwn(D.GUNS, o.k) || Object.hasOwn(D.HEALS, o.k) || o.k === 'mat') && D.RARITY[o.r] && Number.isInteger(o.n) && o.n >= 0 && o.n <= 999; }
+  validItem(o) { return o && (Object.hasOwn(D.GUNS, o.k) || Object.hasOwn(D.HEALS, o.k)) && D.RARITY[o.r] && Number.isInteger(o.n) && o.n >= 0 && o.n <= 999; }
   // 倒れた人の持ち物は本人の端末しか知らないので、倒れた直後に一度だけ受け取る
   loot(id, list) {
     const p = this.players[id];
@@ -112,7 +111,6 @@ export class Host {
     const tot = new Map();
     for (const h of hits) {
       if (!h) continue;
-      if (h.b !== undefined) { this.hurtPiece(String(h.b), g.dmg * 0.75); continue; }
       const q = this.players[h.p]; if (!q || !q.alive || q === p) continue;
       const d = D.gunDamage(m.k, m.r, Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z), !!h.h), o = tot.get(q) || { d: 0, h: false };
       o.d += d; o.h ||= !!h.h; tot.set(q, o);
@@ -122,39 +120,16 @@ export class Host {
   swing(p, m) {
     this.cast({ t: 'swing', id: p.id }, p.id);
     if (m.p !== undefined) { const q = this.players[m.p]; if (q && q !== p && q.alive && Math.hypot(q.x - p.x, q.z - p.z) < 4) this.hurt(q, 20, p, false, 'pick'); return; }
-    if (m.b !== undefined) { if (this.w.pieces.has(String(m.b))) { this.to(p.id, { t: 'mat', n: 8 }); this.hurtPiece(String(m.b), 50); } return; }
     const list = m.k === 't' ? this.w.trees : m.k === 'k' ? this.w.rocks : null, o = list && list[m.i];
     if (!o || !o.alive) return;
-    o.hp -= 50; this.to(p.id, { t: 'mat', n: m.k === 't' ? 20 : 16 });
-    if (p.bot) p.bot.mats += 20;
+    o.hp -= 50;
     this.cast({ t: 'prop', k: m.k, i: o.id, dead: o.hp <= 0 });
     if (o.hp <= 0) this.w.removeProp(m.k, o.id);
-  }
-  build(p, q) {
-    if (!q || !this.w.canPlace(q)) { this.to(p.id, { t: 'mat', n: D.BUILD_COST, back: true }); return false; }
-    const c = { t: q.t, v: 0, cx: q.cx, cy: q.cy, cz: q.cz, a: q.a, hp: 150, max: 150, c: 0 };
-    this.w.addPiece(c); this.lift(c);
-    this.cast({ t: 'built', p: { t: c.t, v: 0, cx: c.cx, cy: c.cy, cz: c.cz, a: c.a } });
-    return true;
-  }
-  lift(c) { for (const p of this.players) if (p.bot && p.alive) liftOnRamp(this.w, c, p); }
-  hurtPiece(k, d) {
-    const p = this.w.pieces.get(k); if (!p) return;
-    p.hp -= d;
-    if (p.hp > 0) { this.cast({ t: 'phit', k, f: r2(p.hp / p.max) }); return; }
-    this.w.removePiece(k); const ks = [k];
-    for (const u of this.w.unsupported()) { this.w.removePiece(u); ks.push(u); }
-    this.cast({ t: 'broke', ks });
-    // 床がなくなったアイテムは下へ落とす
-    for (const o of this.items.values()) {
-      const t = this.w.raycast(o.x, o.y + 0.3, o.z, 0, -1, 0, 200).t - 0.3;
-      if (t > 0.3) { o.y = r2(o.y - t); this.cast({ t: 'item', o }); }
-    }
   }
   openChest(c) {
     if (c.open) return; c.open = true; this.cast({ t: 'chest', i: c.id });
     const p = { x: c.x, y: c.y, z: c.z };
-    this.dropNear(this.rollItem(true), p); this.dropNear(this.rollItem(false), p); this.dropNear({ k: 'mat', r: 0, n: 40 }, p);
+    this.dropNear(this.rollItem(true), p); this.dropNear(this.rollItem(false), p); if (Math.random() < 0.5) this.dropNear(this.rollItem(false), p);
   }
   heal(p, k) { const h = D.HEALS[k]; p.hp = Math.min(100, p.hp + h.hp); p.sh = Math.min(100, p.sh + h.sh); }
 
@@ -163,7 +138,7 @@ export class Host {
     d = Math.max(1, Math.round(d)); const sh = how === 'storm' ? 0 : Math.min(q.sh, d);
     q.sh -= sh; q.hp -= d - sh;
     if (by) { q.last = by.id; q.hitAt = this.time; if (q.bot) q.bot.onHit(by); }
-    const m = { t: 'hurt', id: q.id, by: by ? by.id : -1, d, head, sh: sh > 0, how };
+    const brk = sh > 0 && q.sh <= 0, m = { t: 'hurt', brk, id: q.id, by: by ? by.id : -1, d, head, sh: sh > 0, how };
     if (by) this.to(by.id, m);
     this.to(q.id, m);
     if (q.hp <= 0) this.kill(q, by || (this.time - q.hitAt < 12 ? this.players[q.last] : null), how);
@@ -200,16 +175,10 @@ export class Host {
   }
 }
 
-// 坂が体の位置に建ったら、埋まらないように上へ乗せる
-export function liftOnRamp(w, c, b) {
-  if (c.t !== 'r' || Math.floor(b.x / D.C) !== c.cx || Math.floor(b.z / D.C) !== c.cz) return;
-  const s = w.rampY(c, b.x, b.z);
-  if (b.y < s && b.y > c.cy * D.H - 1.2) { b.y = s; b.vy = 0; b.ground = true; }
-}
 // 弾1発ぶんの判定(CPUと人間で共用)
 export function traceShot(w, players, self, o, d, range) {
   const hit = w.raycast(o[0], o[1], o[2], d[0], d[1], d[2], range);
-  let t = hit.t, res = hit.ref && hit.ref.kind === 'b' ? { b: hit.ref.key } : null, ref = hit.ref;
+  let t = hit.t, res = null, ref = hit.ref;
   for (const p of players) {
     if (p.id === self || !p.alive) continue;
     const h = rayPlayer(p, o[0], o[1], o[2], d[0], d[1], d[2]);

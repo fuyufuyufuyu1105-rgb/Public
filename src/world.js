@@ -19,7 +19,6 @@ export class World {
   constructor(seed) {
     this.seed = seed;
     this.pieces = new Map();
-    this.edges = new Map();  // 辺 -> その辺に接する建築物
     this.cells = new Map();  // マス -> コライダー
     this.trees = []; this.rocks = []; this.chests = [];
     this.gen();
@@ -34,7 +33,7 @@ export class World {
       const a = hash(ix, iz), b = hash(ix + 1, iz), c = hash(ix, iz + 1), d = hash(ix + 1, iz + 1);
       return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
     };
-    // 段々の地形: 平らな面がちょうど建築の階の高さにそろう
+    // 段々の地形: 平らな面がちょうど建物の階の高さにそろう
     const raw = (x, z) => {
       const n = noise(x / 36, z / 36) * 2.9 * (1 - ss(66, 92, Math.sqrt(x * x + z * z)));
       const k = Math.floor(n);
@@ -42,7 +41,7 @@ export class World {
     };
     const houses = [];
     for (let i = 0; i < 900 && houses.length < 12; i++) {
-      const fl = rand() < 0.5 ? 2 : 1, w = 2 + Math.floor(rand() * 2), d = fl === 2 ? 3 : 2 + Math.floor(rand() * 2);
+      const fq = rand(), fl = fq < 0.3 ? 1 : fq < 0.75 ? 2 : 3, w = 2 + Math.floor(rand() * 2), d = fl > 1 ? 3 : 2 + Math.floor(rand() * 2);
       const cx = Math.floor(rand() * 38) - 19, cz = Math.floor(rand() * 38) - 19;
       const mx = (cx + w / 2) * C, mz = (cz + d / 2) * C;
       if (mx * mx + mz * mz > 74 * 74) continue;
@@ -84,7 +83,7 @@ export class World {
   }
   genHouse(o, rand) {
     const { cx, cz, w, d, lv, fl, c } = o, doorA = Math.floor(rand() * w), doorB = Math.floor(rand() * d);
-    const put = (t, v, x, y, z, a) => this.addPiece({ t, v, cx: x, cy: y, cz: z, a, hp: 180, max: 180, c });
+    const put = (t, v, x, y, z, a) => this.addPiece({ t, v, cx: x, cy: y, cz: z, a, c });
     const sx = cx + w - 1, sz = cz + 1; // 階段のマス(2階建ては奥行き3なので前後に床が残る)
     for (let f = 0; f < fl; f++) {
       const y = lv + f;
@@ -98,13 +97,13 @@ export class World {
       }
     }
     for (let f = 0; f <= fl; f++) for (let i = 0; i < w; i++) for (let j = 0; j < d; j++) {
-      if (fl === 2 && f === 1 && cx + i === sx && cz + j === sz) continue;
+      if (f > 0 && f < fl && cx + i === sx && cz + j === sz) continue;
       put('f', 0, cx + i, lv + f, cz + j, 0);
     }
-    if (fl === 2) put('r', 0, sx, lv, sz, 3);
+    for (let f = 0; f < fl - 1; f++) put('r', 0, sx, lv + f, sz, 3);
     const spot = (x, f, z) => this.addChest(x * C + 0.9, (lv + f) * H + 0.06, z * C + 0.9);
     spot(cx, 0, cz + d - 1);
-    if (fl === 2) spot(cx, 1, cz + d - 1);
+    if (fl > 1) spot(cx, fl - 1, cz + d - 1);
   }
   addChest(x, y, z) {
     const t = { kind: 'c', id: this.chests.length, x, y, z, open: false };
@@ -144,27 +143,8 @@ export class World {
     return (p.cy + (p.a === 0 ? u : p.a === 1 ? v : p.a === 2 ? 1 - u : 1 - v)) * H;
   }
 
-  // ---------- 建築 ----------
+  // ---------- 建物の部品 ----------
   static key(p) { return p.t === 'w' ? `w${p.a}:${p.cx},${p.cy},${p.cz}` : `${p.t}:${p.cx},${p.cy},${p.cz}`; }
-  pieceEdges(p) {
-    const { cx: x, cy: y, cz: z } = p, X = (a, b, c) => `x${a},${b},${c}`, Y = (a, b, c) => `y${a},${b},${c}`, Z = (a, b, c) => `z${a},${b},${c}`;
-    if (p.t === 'w') return p.a === 0 ? [X(x, y, z), X(x, y + 1, z), Y(x, y, z), Y(x + 1, y, z)] : [Z(x, y, z), Z(x, y + 1, z), Y(x, y, z), Y(x, y, z + 1)];
-    if (p.t === 'f') return [X(x, y, z), X(x, y, z + 1), Z(x, y, z), Z(x + 1, y, z)];
-    return [[Z(x, y, z), Z(x + 1, y + 1, z)], [X(x, y, z), X(x, y + 1, z + 1)], [Z(x + 1, y, z), Z(x, y + 1, z)], [X(x, y, z + 1), X(x, y + 1, z)]][p.a];
-  }
-  grounded(p) {
-    const x = p.cx * C, z = p.cz * C, lim = p.cy * H - 0.7;
-    const ex = p.t === 'w' && p.a === 1 ? 0 : C, ez = p.t === 'w' && p.a === 0 ? 0 : C;
-    return this.height(x, z) >= lim || this.height(x + ex, z + ez) >= lim || this.height(x + ex / 2, z + ez / 2) >= lim || this.height(x + ex, z) >= lim || this.height(x, z + ez) >= lim;
-  }
-  canPlace(p) {
-    if (!['w', 'f', 'r'].includes(p.t) || ![p.cx, p.cy, p.cz, p.a].every(Number.isInteger)) return false;
-    if (p.a < 0 || p.a > (p.t === 'w' ? 1 : 3) || p.cy < -1 || p.cy > 16) return false;
-    const x = (p.cx + 0.5) * C, z = (p.cz + 0.5) * C;
-    if (x * x + z * z > ISLAND * ISLAND || this.pieces.has(World.key(p))) return false;
-    if (this.height(x, z) > (p.cy + 1) * H - 0.4) return false;
-    return this.grounded(p) || this.pieceEdges(p).some((e) => this.edges.get(e)?.size);
-  }
   addPiece(p) {
     const k = World.key(p);
     if (this.pieces.has(k)) return null;
@@ -178,48 +158,16 @@ export class World {
     } else if (p.t === 'f') p.cols.push(this.addBox(x, y - 0.14, z, x + C, y + 0.06, z + C, p));
     else { const b = { x0: x + 0.02, y0: y, z0: z + 0.02, x1: x + C - 0.02, y1: y + H, z1: z + C - 0.02, ref: p, ramp: p }; this.link(b, true); p.cols.push(b); }
     this.pieces.set(k, p);
-    for (const e of this.pieceEdges(p)) { let s = this.edges.get(e); if (!s) this.edges.set(e, (s = new Set())); s.add(p); }
     return p;
-  }
-  removePiece(k) {
-    const p = this.pieces.get(k); if (!p) return null;
-    this.pieces.delete(k);
-    for (const c of p.cols) this.link(c, false);
-    for (const e of this.pieceEdges(p)) { const s = this.edges.get(e); s.delete(p); if (!s.size) this.edges.delete(e); }
-    return p;
-  }
-  // 地面につながっていない建築物のキーを返す
-  unsupported() {
-    const ok = new Set(), q = [];
-    for (const p of this.pieces.values()) if (this.grounded(p)) { ok.add(p); q.push(p); }
-    while (q.length) for (const e of this.pieceEdges(q.pop())) for (const n of this.edges.get(e) || []) if (!ok.has(n)) { ok.add(n); q.push(n); }
-    return [...this.pieces.values()].filter((p) => !ok.has(p)).map((p) => p.key);
   }
   removeProp(kind, id) {
     const t = (kind === 't' ? this.trees : this.rocks)[id];
     if (t && t.alive) { t.alive = false; this.link(t.col, false); return t; }
     return null;
   }
-  // 見ている向きから建築位置を決める
-  aimPiece(t, x, y, z, yaw, pitch) {
-    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-    const a = Math.abs(fx) > Math.abs(fz) ? (fx > 0 ? 0 : 2) : fz > 0 ? 1 : 3, [dx, dz] = DIRS[a];
-    const cy = Math.floor((y + 0.8) / H), ix = Math.floor(x / C), iz = Math.floor(z / C);
-    if (t === 'w') {
-      const up = pitch > 0.5 ? 1 : 0;
-      return { t, v: 0, cx: ix + (a === 0 ? 1 : 0), cy: cy + up, cz: iz + (a === 1 ? 1 : 0), a: a % 2 ? 0 : 1 };
-    }
-    if (t === 'r') {
-      const on = [cy, cy - 1].map((l) => this.pieces.get(`r:${ix},${l},${iz}`)).find((p) => p && p.a === a && Math.abs(this.rampY(p, x, z) - y) < 1.5);
-      if (on) return { t, v: 0, cx: ix + dx, cy: on.cy + 1, cz: iz + dz, a };
-      return { t, v: 0, cx: Math.floor((x + dx * 2.2) / C), cy, cz: Math.floor((z + dz * 2.2) / C), a };
-    }
-    return { t, v: 0, cx: Math.floor((x + fx * 2) / C), cy: cy + (pitch > 0.5 ? 1 : 0), cz: Math.floor((z + fz * 2) / C), a: 0 };
-  }
-
   // ---------- 移動 ----------
   blocked(x, y, z, ox, oz, cand) {
-    const R = BODY_R, lo = y + 0.5, hi = y + BODY_H;
+    const R = BODY_R, lo = y + 0.5, hi = y + (this.bh || BODY_H);
     for (const b of cand) {
       if (b.ramp) {
         const inside = (px, pz) => { if (px < b.x0 || px > b.x1 || pz < b.z0 || pz > b.z1) return false; const s = this.rampY(b.ramp, px, pz); return s > lo && s < hi; };
@@ -233,7 +181,7 @@ export class World {
     return false;
   }
   move(b, wx, wz, jump, dt) {
-    const acc = Math.min(1, dt * (b.ground ? 14 : 4));
+    const BH = (this.bh = b.h || BODY_H), acc = Math.min(1, dt * (b.ground ? b.grip || 14 : 4));
     b.vx += (wx - b.vx) * acc; b.vz += (wz - b.vz) * acc;
     if (jump && b.ground) { b.vy = JUMP; b.ground = false; }
     const cand = this.near(b.x, b.z, BODY_R + 0.8);
@@ -250,16 +198,18 @@ export class World {
         if (b.x < c.x0 || b.x > c.x1 || b.z < c.z0 || b.z > c.z1) continue;
         const s = this.rampY(c.ramp, b.x, b.z);
         if (s <= top) floor = Math.max(floor, s);
-        else if (b.vy > 0 && b.y + BODY_H <= s && ny + BODY_H > s) { ny = s - BODY_H; b.vy = 0; }
+        else if (b.vy > 0 && b.y + BH <= s && ny + BH > s) { ny = s - BH; b.vy = 0; }
         continue;
       }
       if (b.x + R <= c.x0 || b.x - R >= c.x1 || b.z + R <= c.z0 || b.z - R >= c.z1) continue;
       if (c.y1 <= top) floor = Math.max(floor, c.y1);
-      else if (b.vy > 0 && b.y + BODY_H <= c.y0 + 0.05 && ny + BODY_H > c.y0) { ny = c.y0 - BODY_H; b.vy = 0; }
+      else if (b.vy > 0 && b.y + BH <= c.y0 + 0.05 && ny + BH > c.y0) { ny = c.y0 - BH; b.vy = 0; }
     }
     if (b.vy <= 0 && (ny <= floor || (b.ground && ny - floor < 0.4))) { ny = floor; b.vy = 0; b.ground = true; } else b.ground = false;
     b.y = ny;
   }
+  // しゃがみから立てるか
+  canStand(b) { const R = BODY_R - 0.03; for (const c of this.near(b.x, b.z, 0.5)) { if (c.ramp) { const s = this.rampY(c.ramp, b.x, b.z); if (b.x > c.x0 && b.x < c.x1 && b.z > c.z0 && b.z < c.z1 && s > b.y + 0.9 && s < b.y + BODY_H) return false; } else if (b.x + R > c.x0 && b.x - R < c.x1 && b.z + R > c.z0 && b.z - R < c.z1 && c.y0 > b.y + 0.6 && c.y0 < b.y + BODY_H) return false; } return true; }
   // 飛行船から落ちる動き。着地したらtrue
   airMove(b, wx, wz, dt) {
     const open = b.y - this.height(b.x, b.z) < 30; b.glide = open;
@@ -314,7 +264,6 @@ export class World {
   }
 
   // ---------- CPUの道さがし ----------
-  // 壁は「通れない」ではなく「壊すので遠回り扱い」にして、必ず道が見つかるようにする
   edgeBlock(ax, az, bx, bz) {
     const wall = ax === bx ? [0, ax, Math.max(az, bz)] : [1, Math.max(ax, bx), az];
     const la = this.cellLevel(ax, az), lb = this.cellLevel(bx, bz);
@@ -342,7 +291,8 @@ export class World {
       for (const [dx, dz] of DIRS) {
         const nx = x + dx, nz = z + dz;
         if (nx < -O || nz < -O || nx >= O || nz >= O || (nx * nx + nz * nz) * C * C > 100 * 100) continue;
-        const c = c0 + 1 + (this.edgeBlock(x, z, nx, nz) ? 12 : 0), i = id(nx, nz);
+        const eb = this.edgeBlock(x, z, nx, nz); if (eb) continue;
+        const c = c0 + 1, i = id(nx, nz);
         if (c < cost[i]) { cost[i] = c; from[i] = id(x, z); push([c + Math.abs(nx - gx) + Math.abs(nz - gz), nx, nz]); }
       }
     }
@@ -364,8 +314,8 @@ export function rayBox(b, ox, oy, oz, dx, dy, dz) {
 }
 // プレイヤーへの命中判定。頭は少し大きめ
 export function rayPlayer(p, ox, oy, oz, dx, dy, dz) {
-  const lx = p.x - ox, ly = p.y + 1.6 - oy, lz = p.z - oz, m = lx * dx + ly * dy + lz * dz, q = lx * lx + ly * ly + lz * lz - m * m, r = 0.3;
+  const cr = p.fl & 8 ? 0.55 : 0, lx = p.x - ox, ly = p.y + 1.6 - cr - oy, lz = p.z - oz, m = lx * dx + ly * dy + lz * dz, q = lx * lx + ly * ly + lz * lz - m * m, r = 0.3;
   const th = m > 0 && q < r * r ? m - Math.sqrt(r * r - q) : Infinity;
-  const tb = rayBox({ x0: p.x - 0.38, x1: p.x + 0.38, y0: p.y, y1: p.y + 1.38, z0: p.z - 0.38, z1: p.z + 0.38 }, ox, oy, oz, dx, dy, dz);
+  const tb = rayBox({ x0: p.x - 0.38, x1: p.x + 0.38, y0: p.y, y1: p.y + 1.38 - cr, z0: p.z - 0.38, z1: p.z + 0.38 }, ox, oy, oz, dx, dy, dz);
   return th <= tb ? { t: th, head: true } : { t: tb, head: false };
 }

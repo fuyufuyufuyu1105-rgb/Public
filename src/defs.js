@@ -1,6 +1,6 @@
 // ゲーム全体で使う数値。バランス調整はだいたいここだけで済む。
-export const C = 4;        // 建築マスの幅
-export const H = 3.2;      // 建築1階分の高さ
+export const C = 4;        // 建物1マスの幅
+export const H = 3.2;      // 建物1階分の高さ
 export const ISLAND = 104; // 歩ける範囲の半径
 export const BODY_R = 0.35;
 export const BODY_H = 1.75;
@@ -10,8 +10,6 @@ export const JUMP = 8.2;
 export const GRAV = 22;
 export const BUS_Y = 78;
 export const BUS_TIME = 15;
-export const MAX_MATS = 300;
-export const BUILD_COST = 10;
 export const SLOTS = 4;
 
 export const RARITY = [
@@ -32,12 +30,12 @@ export const HEALS = {
   shield: { name: 'シールド', time: 2, sh: 50, hp: 0, max: 3 },
   med: { name: '回復キット', time: 3.2, sh: 0, hp: 100, max: 2 },
 };
-export const itemName = (k) => (GUNS[k] || HEALS[k] || { name: '資材' }).name;
+export const itemName = (k) => (GUNS[k] || HEALS[k] || { name: 'ツルハシ' }).name;
 
 export const DIFF = {
-  easy: { name: 'よわい', err: 0.085, react: 1.1, dmg: 0.55, build: 0.1, sight: 42 },
-  normal: { name: 'ふつう', err: 0.05, react: 0.65, dmg: 0.75, build: 0.45, sight: 58 },
-  hard: { name: 'つよい', err: 0.026, react: 0.35, dmg: 1, build: 0.85, sight: 75 },
+  easy: { name: 'よわい', err: 0.085, react: 1.1, dmg: 0.55, sight: 42 },
+  normal: { name: 'ふつう', err: 0.05, react: 0.65, dmg: 0.75, sight: 58 },
+  hard: { name: 'つよい', err: 0.026, react: 0.35, dmg: 1, sight: 75 },
 };
 
 // 嵐: wait秒待ってからshrink秒かけて半径rへ

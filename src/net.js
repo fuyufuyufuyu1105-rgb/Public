@@ -1,7 +1,7 @@
 // 友達とつなぐ部分。PeerJSの無料の仲介サーバーで相手を見つけ、あとはブラウザどうしで直接通信する。
 import { Peer } from 'peerjs';
 
-const PRE = 'last-four-v1-', CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const PRE = 'last-four-v2-', CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const MSG = { 'browser-incompatible': 'このブラウザはオンライン対戦に対応していません。', 'peer-unavailable': '部屋が見つかりません。コードと、部屋主の画面が開いているかを確認してね。', network: '接続サーバーにつながりません。ネットの状態を確認してね。', 'server-error': '接続サーバーが混み合っています。少し待ってからもう一度試してね。' };
 export const netError = (e) => MSG[e && e.type] || (e && e.user) || '接続できませんでした。Wi-Fiを変えると直ることがあるよ。';
 const fail = (s) => Object.assign(new Error(s), { user: s });

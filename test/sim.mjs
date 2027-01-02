@@ -6,11 +6,10 @@ import assert from 'node:assert';
 
 const a = new World(77), b = new World(77);
 assert.deepEqual([...a.hgt], [...b.hgt]); assert.deepEqual([...a.pieces.keys()], [...b.pieces.keys()]);
-assert.equal(a.unsupported().length, 0, '家は最初から崩れない');
 
 // 2階への階段を歩いて上れる
 let tested = 0;
-for (let s = 1; s < 9; s++) { const w = new World(s); for (const h of w.houses.filter((h) => h.fl === 2)) {
+for (let s = 1; s < 9; s++) { const w = new World(s); for (const h of w.houses.filter((h) => h.fl > 1)) {
   const b = { x: (h.cx + h.w - 0.5) * 4, z: (h.cz + 2.6) * 4, y: h.lv * D.H + 0.06, vx: 0, vy: 0, vz: 0, ground: true };
   for (let i = 0; i < 90; i++) w.move(b, 0, -6, false, 1 / 60);
   assert(b.y > (h.lv + 1) * D.H - 0.1, `階段 seed${s} y=${b.y} lv=${h.lv}`); tested++;
@@ -25,5 +24,5 @@ h.start(1000 + n); h.humans.set(0, { id: 0, name: 'obs', send: (m) => { c[m.t] =
   const t0 = performance.now(); let worst = 0, stuck = 0;
   while (!over && h.time < 400) { const t = performance.now(); h.tick(0.05); worst = Math.max(worst, performance.now() - t); for (const p of h.players) { assert([p.x, p.y, p.z].every(Number.isFinite)); if (p.alive && p.bot.stuck > 0.6) stuck++; } }
   assert(over, '試合が終わらない');
-  console.log(diff, Math.round(h.time) + 's', 'ms/tick', ((performance.now() - t0) / (h.time * 20)).toFixed(2), 'max', worst.toFixed(0), 'chest', c.chest, 'shot', c.shot, 'built', c.built, 'stuck', stuck, c.how.join(' '));
+  console.log(diff, Math.round(h.time) + 's', 'ms/tick', ((performance.now() - t0) / (h.time * 20)).toFixed(2), 'max', worst.toFixed(0), 'chest', c.chest, 'shot', c.shot, 'stuck', stuck, c.how.join(' '));
 }
