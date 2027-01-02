@@ -3,7 +3,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>ラストフォー | 4人バトロワ</title>
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="4人で戦う、一人称視点のブラウザ3Dバトルロイヤル。足りない人数はCPUが入ります。ログイン不要。">
+<meta name="description" content="4人で戦う、一人称視点のブラウザ3Dバトルロイヤル。ひとりならCPU戦、友達となら2〜4人で対戦。ログイン不要。">
 <meta property="og:title" content="ラストフォー"><meta property="og:description" content="4人で戦うブラウザバトロワ。リンクを開くだけで遊べるよ。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2314213d'/%3E%3Cpath d='M19 4 6 19h10v9h5v-9h4v-5h-4V4z' fill='%23ffd23f'/%3E%3C/svg%3E">
 <style>
@@ -89,7 +89,7 @@ body:not([data-mode=play]) :is(#rb,#vit,#tr,.tb,#stick,#bMenu,#use){display:none
 <canvas id="cv"></canvas>
 <main id="home" class="panel">
   <h1>ラストフォー</h1>
-  <p class="lead">島に降りて、武器を拾って、撃ち合う。最後の1人になれば勝ち。足りない人数はCPUが入るよ。</p>
+  <p class="lead">島に降りて、武器を拾って、撃ち合う。最後の1人になれば勝ち。ひとりならCPU 3人と、友達となら2〜4人で対戦。</p>
   <label>なまえ<input id="name" type="text" maxlength="10" placeholder="プレイヤー" autocomplete="off"></label>
   <button id="bSolo" class="btn main">ひとりで遊ぶ（CPU 3人）</button>
   <div id="diffH" class="diff" role="group" aria-label="CPUの強さ"><button data-d="easy">CPU よわい</button><button data-d="normal">ふつう</button><button data-d="hard">つよい</button></div>
@@ -105,8 +105,6 @@ body:not([data-mode=play]) :is(#rb,#vit,#tr,.tb,#stick,#bMenu,#use){display:none
   <p class="lead">部屋コード</p>
   <div class="code"><b id="code"></b><button id="bCopy" class="btn">招待を送る</button></div>
   <div id="slots"></div>
-  <p class="lead">CPUの強さ</p>
-  <div id="diff" class="diff"><button data-d="easy">よわい</button><button data-d="normal">ふつう</button><button data-d="hard">つよい</button></div>
   <button id="bStart" class="btn main">スタート</button><p id="waitHost" class="lead" role="status"></p>
   <button id="bLeave" class="btn ghost">部屋を出る</button>
 </section>

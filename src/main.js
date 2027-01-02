@@ -40,8 +40,8 @@ function home(msg) { stopAll(); stage(); show('home'); homeDiff(); notice(msg); 
 function busy(b, s) { for (const x of ['bSolo', 'bMake', 'bJoin']) $(x).disabled = b; $('busy').textContent = b ? s : ''; }
 
 // ---------- 部屋 ----------
-function makeHost() {
-  host = new Host(); host.diff = soloDiff || store.get('diff', 'normal');
+function makeHost(cpu) {
+  host = new Host(cpu); host.diff = soloDiff || store.get('diff', 'normal');
   host.join(myName(), (m) => { const c = JSON.parse(JSON.stringify(m)); Promise.resolve().then(() => onMsg(c)); });
   const h = host; link = { send: (m) => { if (m.t === 'loot') h.loot(0, m.l); else h.msg(0, m); } };
   // 別タブを見ている間も試合が止まらないよう、Workerの時計で進める
@@ -51,10 +51,10 @@ function makeHost() {
 const myName = () => { const n = cleanName($('name').value); store.set('name', $('name').value.trim() ? n : ''); return n; };
 // 対応端末(Androidなど)では全画面・横向きにする
 const full = () => { if (touch) document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
-$('bSolo').onclick = () => { full(); A.unlock(); A.play('ui'); makeHost(); host.start(); };
+$('bSolo').onclick = () => { full(); A.unlock(); A.play('ui'); makeHost(true); host.start(); };
 $('bMake').onclick = async () => {
   full();  A.unlock(); A.play('ui'); notice(''); busy(true, '部屋を作っています…');
-  makeHost(); const h = host;
+  makeHost(false); const h = host;
   try { const r = await openRoom(h); if (host !== h) return r.close(); room = r; $('code').textContent = r.code; show('lobby'); lobby(); busy(false); } catch (e) { home(netError(e)); }
 };
 $('bJoin').onclick = async () => {
@@ -72,23 +72,21 @@ $('bCopy').onclick = async () => {
 $('bStart').onclick = () => { A.play('ui'); host?.start(); };
 $('bLeave').onclick = $('bQuit').onclick = $('bQuit2').onclick = $('bQuit3').onclick = () => home();
 $('bAgain').onclick = () => { if (room) { host.toLobby(); } else host?.start(); };
-for (const b of $('diff').children) b.onclick = () => { if (!host) return; host.diff = b.dataset.d; soloDiff = b.dataset.d; store.set('diff', b.dataset.d); host.lobby(); };
 const homeDiff = () => { for (const b of $('diffH').children) b.setAttribute('aria-pressed', b.dataset.d === store.get('diff', 'normal')); };
 for (const b of $('diffH').children) b.onclick = () => { store.set('diff', b.dataset.d); soloDiff = b.dataset.d; for (const x of $('diffH').children) x.setAttribute('aria-pressed', x === b); };
 let soloDiff = null;
 function lobby() {
   const box = $('slots'); box.textContent = '';
-  for (let i = 0; i < 4; i++) { const p = lobbyList.find((x) => x.id === i), e = el('div', 'slot' + (p ? '' : ' cpu')); e.style.setProperty('--c', SKINS[i].main); e.append(el('b', '', p ? p.name : 'CPU'), el('span', '', p ? (i === myId ? 'あなた' : i === 0 ? '部屋主' : '参加中') : 'だれか来たら交代')); box.append(e); }
-  const isHost = !!host; $('bStart').hidden = !isHost; $('waitHost').hidden = isHost; $('waitHost').textContent = lobbyState === 'play' ? '今は試合中。次の試合から参加できるよ。' : '部屋主がスタートするのを待っています…';
-  for (const b of $('diff').children) { b.disabled = !isHost; b.setAttribute('aria-pressed', b.dataset.d === curDiff); }
+  for (let i = 0; i < 4; i++) { const p = lobbyList.find((x) => x.id === i), e = el('div', 'slot' + (p ? '' : ' cpu')); e.style.setProperty('--c', SKINS[i].main); e.append(el('b', '', p ? p.name : '空き'), el('span', '', p ? (i === myId ? 'あなた' : i === 0 ? '部屋主' : '参加中') : '友達を待っています')); box.append(e); }
+  const isHost = !!host; $('bStart').hidden = !isHost; $('bStart').disabled = lobbyList.length < 2; $('bStart').textContent = lobbyList.length < 2 ? '友達が入るとスタートできるよ' : `${lobbyList.length}人でスタート`; $('waitHost').hidden = isHost; $('waitHost').textContent = lobbyState === 'play' ? '今は試合中。次の試合から参加できるよ。' : '部屋主がスタートするのを待っています…';
 }
-let lobbyState = 'lobby', curDiff = 'normal';
+let lobbyState = 'lobby';
 
 // ---------- 受信 ----------
 function onMsg(m) {
   if (m.t === 'welcome') { myId = m.id; return; }
   if (m.t === 'lobby') {
-    lobbyList = Array.isArray(m.list) ? m.list : []; lobbyState = m.state; curDiff = m.diff; lobby();
+    lobbyList = Array.isArray(m.list) ? m.list : []; lobbyState = m.state; lobby();
     if (m.state === 'lobby' && (mode === 'over' || mode === 'play' || mode === 'dead' || mode === 'pause')) { stage(); show('lobby'); }
     return;
   }
@@ -116,7 +114,7 @@ function onMsg(m) {
 function begin(m) {
   const w = new World(m.seed); myId = m.you; view.load(w, myId);
   const b = D.busAt(m.bus, 0);
-  G = { w, bus: m.bus, sch: m.storm, time: 0, timeAt: performance.now(), items: new Map(), ps: m.roster.map((r) => ({ ...r, hp: 100, sh: 0, alive: true, buf: [], x: b.x, y: b.y, z: b.z, yaw: 0, pitch: 0, mode: 0, w: 'pick', fl: 0, loud: 0 })),
+  G = { w, bus: m.bus, sch: m.storm, time: 0, timeAt: performance.now(), items: new Map(), ps: m.roster.map((r) => ({ ...r, hp: 100, sh: 0, alive: !r.absent, buf: [], x: b.x, y: b.y, z: b.z, yaw: 0, pitch: 0, mode: 0, w: 'pick', fl: 0, loud: 0 })),
     me: { x: b.x, y: b.y, z: b.z, vx: 0, vy: 0, vz: 0, yaw: Math.atan2(-m.bus.dx, -m.bus.dz), pitch: -0.35, mode: 0, ground: false }, slots: [null, null, null, null], sel: -1, cool: 0, rel: 0, eye: 1.6, slide: 0, slideCd: 0, climb: 1, lean: 0, px: 0, py: 0, heal: 0, bloom: 0, kills: 0, sent: 0, asked: new Map(), step: 0, dist: 3.8, watch: -1, lastPlace: '' };
   for (const o of m.items) { G.items.set(o.id, o); view.item(o); }
   view.bus.visible = true; view.bus.rotation.y = Math.atan2(-m.bus.dx, -m.bus.dz);
@@ -148,7 +146,7 @@ function aimDir(a) { const m = G.me, r = Math.atan2(-(a.w[0] - m.x), -(a.w[1] - 
 function dead(m) {
   const g = G, q = g.ps[m.id], b = g.ps[m.by]; q.alive = false; view.burst(q.x, q.y + 1, q.z, SKINS[m.id].main, 30, 6, 0.5);
   const e = el('div'), nm = (p) => { const s = el('b', '', p.name); s.style.color = SKINS[p.id].main; return s; };
-  if (b && b !== q) e.append(nm(b), ` ${m.how === 'storm' ? '嵐で' : D.itemName(m.how)} ▸ `, nm(q)); else e.append(nm(q), ' が嵐に飲まれた');
+  if (b && b !== q) e.append(nm(b), ` ${m.how === 'storm' ? '嵐で' : D.itemName(m.how)} ▸ `, nm(q)); else e.append(nm(q), m.how === 'left' ? ' が抜けた' : ' が嵐に飲まれた');
   $('feed').append(e); setTimeout(() => e.remove(), 7000);
   if (m.by === myId && m.id !== myId) { g.kills++; A.play('kill'); say(`${q.name} を倒した！`, `残り ${m.left} 人`); }
   if (m.id === myId) {
@@ -160,7 +158,7 @@ function dead(m) {
 function over(m) {
   const g = G; $('dead').hidden = $('pause').hidden = true; const win = m.win === myId; A.play(win ? 'win' : 'ui'); show('over'); g.over = true; if (m.win >= 0) g.watch = m.win;
   const my = m.list.find((p) => p.id === myId); $('oTitle').textContent = win ? '優勝！' : `${my ? my.rank : '-'}位`; $('over').classList.toggle('win', win);
-  $('oSub').textContent = win ? '最後の1人になった' : m.win >= 0 ? `優勝は ${g.ps[m.win].name}` : '残ったのはCPUだけ。次は勝とう！';
+  $('oSub').textContent = win ? '最後の1人になった' : m.win >= 0 ? `優勝は ${g.ps[m.win].name}` : m.list.some((p) => !p.human) ? '残ったのはCPUだけ。次は勝とう！' : '引き分け';
   const t = $('oList'); t.textContent = ''; for (const p of m.list) { const r = el('div', p.id === myId ? 'me' : ''); r.style.setProperty('--c', SKINS[p.id].main); r.append(el('b', '', p.rank), el('span', '', p.name + (p.human ? '' : ' (CPU)')), el('em', '', `${p.kills} キル`)); t.append(r); }
   $('bAgain').hidden = !host; $('bAgain').textContent = room ? 'ロビーにもどる' : 'もう一回'; $('oWait').hidden = !!host;
 }

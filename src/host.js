@@ -9,7 +9,7 @@ export const cleanName = (s) => String(s ?? '').replace(/[\u0000-\u001f\u200b-\u
 const BOT_NAMES = ['もちもち', 'カラアゲ', 'ゼロ', 'ぽんず', 'タイガ', 'ミント', 'コロッケ', 'ハヤテ', 'わさび', 'ルナ'];
 
 export class Host {
-  constructor() { this.humans = new Map(); this.diff = 'normal'; this.state = 'lobby'; this.players = []; }
+  constructor(cpu = true) { this.cpu = cpu; this.humans = new Map(); this.diff = 'normal'; this.state = 'lobby'; this.players = []; }
 
   // ---------- 部屋 ----------
   join(name, send) {
@@ -24,7 +24,8 @@ export class Host {
     const h = this.humans.get(id); if (!h) return;
     this.humans.delete(id);
     const p = this.players[id];
-    if (this.state === 'play' && p && p.human) {
+    if (this.state === 'play' && p && p.human && !this.cpu) { if (p.alive) this.kill(p, null, 'left'); } // 友達戦では抜けた人は脱落
+    else if (this.state === 'play' && p && p.human) {
       p.human = false; p.bot = new Bot(this, p); p.bot.gun = { k: 'ar', r: 0, n: 30 };
       this.cast({ t: 'note', s: `${p.name} が抜けたのでCPUが交代` });
     }
@@ -36,6 +37,7 @@ export class Host {
 
   // ---------- 試合 ----------
   start(seed = (Math.random() * 1e9) | 0) {
+    if (!this.cpu && this.humans.size < 2) return;
     this.w = new World(seed); this.time = 0; this.state = 'play'; this.iid = 1; this.landed = []; this.overIn = 0; this.items = new Map(); this.stormAcc = 0;
     this.storm = D.makeStorm(Math.random);
     const a = Math.random() * Math.PI * 2, off = (Math.random() - 0.5) * 40;
@@ -44,14 +46,14 @@ export class Host {
     this.players = [0, 1, 2, 3].map((id) => {
       const h = this.humans.get(id), b = D.busAt(this.bus, 0);
       const p = { id, name: h ? h.name : names[id], human: !!h, x: b.x, y: b.y, z: b.z, vx: 0, vy: 0, vz: 0, yaw: 0, pitch: 0, hp: 100, sh: 0, alive: true, mode: 0, w: 'pick', fl: 0, kills: 0, rank: 0, last: -1, hitAt: -99, shotAt: -99 };
-      if (!h) p.bot = new Bot(this, p);
+      if (!h && this.cpu) p.bot = new Bot(this, p); else if (!h) { p.alive = false; p.absent = true; } // 友達戦の空き枠
       return p;
     });
     for (const h of this.w.houses) for (let i = 0; i < 2; i++) if (Math.random() < 0.7) {
       const x = (h.cx + 0.6 + Math.random() * (h.w - 1.2)) * D.C, z = (h.cz + 0.6 + Math.random() * (h.d - 1.2)) * D.C;
       this.drop(this.rollItem(Math.random() < 0.55), x, h.lv * D.H + 0.06, z, true);
     }
-    for (const h of this.humans.values()) h.send({ t: 'start', seed, you: h.id, bus: this.bus, storm: this.storm, roster: this.players.map((p) => ({ id: p.id, name: p.name, human: p.human })), items: [...this.items.values()] });
+    for (const h of this.humans.values()) h.send({ t: 'start', seed, you: h.id, bus: this.bus, storm: this.storm, roster: this.players.map((p) => ({ id: p.id, name: p.name, human: p.human, absent: !!p.absent })), items: [...this.items.values()] });
   }
   rollItem(gun) {
     if (!gun) return Math.random() < 0.6 ? { k: 'shield', r: 1, n: 1 } : { k: 'med', r: 0, n: 1 };
@@ -155,7 +157,7 @@ export class Host {
     const alive = this.players.filter((p) => p.alive).sort((a, b) => b.kills - a.kills || b.hp + b.sh - a.hp - a.sh);
     const solo = alive.length === 1; alive.forEach((p, i) => { p.rank = i + 1; });
     this.state = 'over'; this.overIn = 0;
-    this.cast({ t: 'over', win: solo ? alive[0].id : -1, list: this.players.map((p) => ({ id: p.id, name: p.name, rank: p.rank, kills: p.kills, human: p.human })).sort((a, b) => a.rank - b.rank) });
+    this.cast({ t: 'over', win: solo ? alive[0].id : -1, list: this.players.filter((p) => !p.absent).map((p) => ({ id: p.id, name: p.name, rank: p.rank, kills: p.kills, human: p.human })).sort((a, b) => a.rank - b.rank) });
   }
   toLobby() { this.state = 'lobby'; this.players = []; this.lobby(); }
 
